@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<Node name="root" gravity="0 0 0" dt="1"  >
+<Node name="root" gravity="0 0 0" dt="0.03"  >
     <RequiredPlugin pluginName="Sofa.Component.IO.Mesh"/> <!-- Needed to use components [MeshOBJLoader] -->
     <RequiredPlugin pluginName="Sofa.Component.Mapping.Linear"/> <!-- Needed to use components [IdentityMapping] -->
     <RequiredPlugin pluginName="Sofa.Component.Setting"/> <!-- Needed to use components [BackgroundSetting] -->
@@ -7,11 +7,18 @@
     <RequiredPlugin pluginName="Sofa.Component.Topology.Container.Constant"/> <!-- Needed to use components [MeshTopology] -->
     <RequiredPlugin pluginName="Sofa.Component.Visual"/> <!-- Needed to use components [VisualStyle] -->
     <RequiredPlugin pluginName="Sofa.GL.Component.Rendering3D"/> <!-- Needed to use components [OglModel] -->
+    <RequiredPlugin pluginName="Sofa.Component.Constraint.Projective"/> <!-- Needed to use components [FixedProjectiveConstraint] -->
+    <RequiredPlugin pluginName="Sofa.Component.Engine.Select"/> <!-- Needed to use components [BoxROI] -->
+    <RequiredPlugin pluginName="Sofa.Component.LinearSolver.Iterative"/> <!-- Needed to use components [CGLinearSolver] -->
+    <RequiredPlugin pluginName="Sofa.Component.Mass"/> <!-- Needed to use components [DiagonalMass] -->
+    <RequiredPlugin pluginName="Sofa.Component.ODESolver.Backward"/> <!-- Needed to use components [EulerImplicitSolver] -->
+    <RequiredPlugin pluginName="Sofa.Component.SolidMechanics.Spring"/> <!-- Needed to use components [MeshSpringForceField] -->
+
 
     <BackgroundSetting color="0 0.16862745098 0.21176470588"/>
     <VisualStyle displayFlags="showVisual" />
 
-    
+    <DefaultAnimationLoop />
 
     <Node name="MasterMesh">
         <MeshOBJLoader name="loader" filename="./data/mesh/liver_coarse.obj" triangulate="true"/>
@@ -26,9 +33,22 @@
     
 
     <Node name="SlaveMesh">
+        <EulerImplicitSolver name="cg_odesolver" rayleighStiffness="0.0" rayleighMass="1.0" />
+        <CGLinearSolver iterations="15" name="linear_solver" tolerance="1.0e-5" threshold="1.0e-5" />
         <MeshOBJLoader name="loader" filename="./data/mesh/diaphragm.obj" triangulate="true"/>
         <MechanicalObject name="dofs" position="@loader.position"/>
         <MeshTopology name="topology" src="@loader"/> 
+
+        <!-- to adapt to the scene -->
+        <BoxROI name="box_roi" box="-4 3.4 -5 8 4 5" drawBoxes="1"/>
+        <FixedProjectiveConstraint indices="@[-1].indices" />
+
+        <UniformMass totalMass="0.5" />
+        <!-- gmsh file should be used with tetrahedra to use the mesh spring volume
+        <MeshSpringForceField name="Springs" tetrasStiffness="400" tetrasDamping="0" /> -->
+
+        <TriangularFEMForceField name="FEM" youngModulus="600" poissonRatio="0.3" method="large" />
+        <TriangularBendingSprings name="BS" stiffness="300" damping="1.0" />
 
         <Node name="Visual" >
             <OglModel name="visu" src="@../loader" color="white"/>
