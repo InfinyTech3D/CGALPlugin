@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+<Node name="root" gravity="0 0 0" dt="1"  >
+    <RequiredPlugin pluginName="Sofa.Component.IO.Mesh"/> <!-- Needed to use components [MeshOBJLoader] -->
+    <RequiredPlugin pluginName="Sofa.Component.Mapping.Linear"/> <!-- Needed to use components [IdentityMapping] -->
+    <RequiredPlugin pluginName="Sofa.Component.Setting"/> <!-- Needed to use components [BackgroundSetting] -->
+    <RequiredPlugin pluginName="Sofa.Component.StateContainer"/> <!-- Needed to use components [MechanicalObject] -->
+    <RequiredPlugin pluginName="Sofa.Component.Topology.Container.Constant"/> <!-- Needed to use components [MeshTopology] -->
+    <RequiredPlugin pluginName="Sofa.Component.Visual"/> <!-- Needed to use components [VisualStyle] -->
+    <RequiredPlugin pluginName="Sofa.GL.Component.Rendering3D"/> <!-- Needed to use components [OglModel] -->
+
+    <BackgroundSetting color="0 0.16862745098 0.21176470588"/>
+    <VisualStyle displayFlags="showVisual" />
+
+    
+
+    <Node name="MasterMesh">
+        <MeshOBJLoader name="loader" filename="./data/mesh/liver_coarse.obj" triangulate="true"/>
+        <MechanicalObject name="dofs" position="@loader.position"/>
+        <MeshTopology name="topology" src="@loader"/> 
+
+        <Node name="Visual" >
+            <OglModel name="visu" src="@../loader" color="red"/>
+            <IdentityMapping input="@../dofs" output="@visu"/>
+        </Node>
+    </Node>
+    
+
+    <Node name="SlaveMesh">
+        <MeshOBJLoader name="loader" filename="./data/mesh/diaphragm.obj" triangulate="true"/>
+        <MechanicalObject name="dofs" position="@loader.position"/>
+        <MeshTopology name="topology" src="@loader"/> 
+
+        <Node name="Visual" >
+            <OglModel name="visu" src="@../loader" color="white"/>
+            <IdentityMapping input="@../dofs" output="@visu"/>
+        </Node>
+    </Node>
+
+
+    <!--<VTKExporter name="exporter" filename="data/output.vtu"  XMLformat="1" edges="0" tetras="1"  listening="true" exportAtBegin="true" cellsDataFields="generator.outputCellData" overwrite="true"/>-->
+</Node>
