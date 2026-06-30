@@ -13,7 +13,7 @@
     <RequiredPlugin pluginName="Sofa.Component.Mass"/> <!-- Needed to use components [DiagonalMass] -->
     <RequiredPlugin pluginName="Sofa.Component.ODESolver.Backward"/> <!-- Needed to use components [EulerImplicitSolver] -->
     <RequiredPlugin pluginName="Sofa.Component.SolidMechanics.Spring"/> <!-- Needed to use components [MeshSpringForceField] -->
-
+    <RequiredPlugin pluginName="CGALPlugin"/> 
 
     <BackgroundSetting color="0 0.16862745098 0.21176470588"/>
     <VisualStyle displayFlags="showVisual" />
