@@ -22,6 +22,8 @@
 #include <CGALPlugin/config.h>
 #include <sofa/core/DataEngine.h>
 #include <sofa/defaulttype/VecTypes.h>
+#include <sofa/core/objectmodel/Data.h>
+#include <vector>
 #include <sofa/core/topology/BaseMeshTopology.h>
 #include <sofa/core/behavior/MechanicalState.h>
 
@@ -48,10 +50,12 @@ public:
     void init() override;
     void doUpdate() override;
 
+    void handleEvent(sofa::core::objectmodel::Event* event) override;
+
     void draw(const sofa::core::visual::VisualParams* vparams) override;
 
 protected:
-    
+    void updateIntersectedPositions();
 
 public:
     /// Inputs Data
@@ -61,9 +65,11 @@ public:
 
 
     sofa::core::objectmodel::SingleLink< MeshRepulsionEngine, sofa::core::behavior::MechanicalState<sofa::defaulttype::Vec3Types>, BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_masterState;
+    sofa::core::objectmodel::SingleLink<MeshRepulsionEngine, sofa::core::topology::BaseMeshTopology, BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_masterTopology;
+
 
     sofa::core::objectmodel::SingleLink< MeshRepulsionEngine, sofa::core::behavior::MechanicalState<sofa::defaulttype::Vec3Types>, BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_slaveState;
-
+    sofa::core::objectmodel::SingleLink<MeshRepulsionEngine, sofa::core::topology::BaseMeshTopology, BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_slaveTopology;
     
 private:
    // std::vector<Index> m_mapPositionIds; ///< vector to store map position Id per position from full mesh. (same size as @d_inputPositions)

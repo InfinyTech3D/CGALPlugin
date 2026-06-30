@@ -21,6 +21,8 @@
 #include <CGALPlugin/MeshRepulsionEngine.h>
 #include <sofa/core/ObjectFactory.h>
 #include <sofa/core/visual/VisualParams.h>
+#include <sofa/simulation/AnimateEndEvent.h>
+#include <sofa/core/objectmodel/KeypressedEvent.h>
 
 #include <sofa/geometry/Triangle.h>
 #include <sofa/simulation/Node.h>
@@ -40,6 +42,11 @@ void registerMeshRepulsionEngine(sofa::core::ObjectFactory* factory)
 
 
 MeshRepulsionEngine::MeshRepulsionEngine()
+    : l_masterState(initLink("masterState", "link to the mechanical state of the tool, if not set, manager will search for a MechanicalState with tag: AngioToolState."))
+	, l_slaveState(initLink("slaveState", "link to the mechanical state of the balloon, if not set, manager will search for a MechanicalState with tag: BalloonState."))
+    , l_masterTopology(initLink("masterTopology", "link to the mechanical state of the balloon, if not set, manager will search for a MechanicalState with tag: BalloonState."))
+    , l_slaveTopology(initLink("slaveTopology", "link to the mechanical state of the balloon, if not set, manager will search for a MechanicalState with tag: BalloonState."))
+
     //: d_inputPositions(initData(&d_inputPositions, "inputPositions", "Indices of the points on the first model"))
     //, d_mapPositions(initData(&d_mapPositions, "mapPositions", "Indices of the points on the second model"))
     //, d_mapTexCoords(initData(&d_mapTexCoords, "mapTexCoords", "Indices of the points on the second model"))
@@ -48,7 +55,7 @@ MeshRepulsionEngine::MeshRepulsionEngine()
     //, d_drawInterpolation(initData(&d_drawInterpolation, false, "drawInterpolation", "Radius to search corresponding fixed point"))
     //, d_outputTexCoords(initData(&d_outputTexCoords, "outputTexCoords", "Radius to search corresponding fixed point"))
 {
-
+    f_listening.setValue(true);
 }
 
 MeshRepulsionEngine::~MeshRepulsionEngine()
@@ -58,11 +65,10 @@ MeshRepulsionEngine::~MeshRepulsionEngine()
 
 void MeshRepulsionEngine::init()
 {
-    //addInput(&d_inputPositions);
-    //addInput(&d_mapPositions);
-    //addInput(&d_mapTexCoords);
 
-    //addOutput(&d_outputTexCoords);
+    // need to add check here if link to the mechanicalObject are correct
+    // if not put : sofa::core::objectmodel::BaseObject::d_componentState.setValue(sofa::core::objectmodel::ComponentState::Invalid);
+    sofa::core::objectmodel::BaseObject::d_componentState.setValue(sofa::core::objectmodel::ComponentState::Valid);
 }
 
 
@@ -71,6 +77,50 @@ void MeshRepulsionEngine::doUpdate()
     std::cout << "call MeshRepulsionEngine::doUpdate()" << std::endl;
 
 
+}
+
+
+void MeshRepulsionEngine::updateIntersectedPositions()
+{
+    std::cout << "call MeshRepulsionEngine::updateIntersectedPositions()" << std::endl;
+
+    // get access to the meshes:
+    sofa::helper::ReadAccessor<VecCoord> masterVertices = l_masterState.get()->read(sofa::core::vec_id::read_access::restPosition)->getValue();
+    sofa::helper::WriteAccessor<Data<VecCoord> > slaveVertices = *l_slaveState.get()->write(sofa::core::vec_id::write_access::position);
+
+    std::cout << "number of vertices for the master mesh: " << masterVertices.size() << std::endl;
+    std::cout << "number of vertices for the slave mesh: " << slaveVertices.size() << std::endl;
+
+    sofa::core::topology::BaseMeshTopology* _masterTopology = l_masterTopology.get();
+    sofa::core::topology::BaseMeshTopology* _slaveTopology = l_slaveTopology.get();
+
+    std::cout << "number of triangles for the master mesh: " << _masterTopology->getNbTriangles() << std::endl;
+    std::cout << "number of triangles for the slave mesh: " << _slaveTopology->getNbTriangles() << std::endl;
+
+
+    // CGAL tambouille here and push vertices in slaveVertices which is in write mode
+}
+
+
+void MeshRepulsionEngine::handleEvent(sofa::core::objectmodel::Event* event)
+{
+    if (d_componentState.getValue() != sofa::core::objectmodel::ComponentState::Valid)
+        return;
+
+    if (sofa::core::objectmodel::KeypressedEvent::checkEventType(event))
+    {
+        sofa::core::objectmodel::KeypressedEvent* ev = dynamic_cast<sofa::core::objectmodel::KeypressedEvent*>(event);
+        if (ev->getKey() == 'D')
+        {
+           // do something if ctrl + D is pressed
+        }
+    }
+    else if (sofa::simulation::AnimateEndEvent::checkEventType(event))
+    {
+        // will be called at the end of each animation step. The idea is to move point here and at next step SOFA will move the rest of the mesh using the solver
+		updateIntersectedPositions();
+
+    }
 }
 
 

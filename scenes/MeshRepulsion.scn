@@ -56,6 +56,9 @@
         </Node>
     </Node>
 
+    <MeshRepulsionEngine name="theEngine" masterState="@MasterMesh/dofs" slaveState="@SlaveMesh/dofs" 
+        masterTopology="@MasterMesh/topology" slaveTopology="@SlaveMesh/topology"/>
+
 
     <!--<VTKExporter name="exporter" filename="data/output.vtu"  XMLformat="1" edges="0" tetras="1"  listening="true" exportAtBegin="true" cellsDataFields="generator.outputCellData" overwrite="true"/>-->
 </Node>
