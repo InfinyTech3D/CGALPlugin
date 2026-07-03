@@ -56,8 +56,11 @@
         </Node>
     </Node>
 
-    <MeshRepulsionEngine name="theEngine" masterState="@MasterMesh/dofs" slaveState="@SlaveMesh/dofs" 
-        masterTopology="@MasterMesh/topology" slaveTopology="@SlaveMesh/topology"/>
+    <MeshRepulsionEngine name="theEngine" masterState="@MasterMesh/dofs" slaveState="@SlaveMesh/dofs"
+        masterTopology="@MasterMesh/topology" slaveTopology="@SlaveMesh/topology"
+        enableCgalDetection="true" rebuildMasterEveryStep="false" logEveryNSteps="1"
+        runDetectionAtInit="true" logAsWarning="true" writeCsv="true"
+        csvFilePath="MeshRepulsion_PR01E_diagnostics.csv"/>
 
 
     <!--<VTKExporter name="exporter" filename="data/output.vtu"  XMLformat="1" edges="0" tetras="1"  listening="true" exportAtBegin="true" cellsDataFields="generator.outputCellData" overwrite="true"/>-->
