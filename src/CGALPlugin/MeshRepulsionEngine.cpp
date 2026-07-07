@@ -69,13 +69,6 @@ namespace cgal
         , d_lastOutsideCount(initData(&d_lastOutsideCount, static_cast<unsigned int>(0), "lastOutsideCount", "Last slave vertices outside master"))
         , d_lastSlaveCgalFaceCount(initData(&d_lastSlaveCgalFaceCount, static_cast<unsigned int>(0), "lastSlaveCgalFaceCount", "Last CGAL slave face count"))
 
-        //: d_inputPositions(initData(&d_inputPositions, "inputPositions", "Indices of the points on the first model"))
-        //, d_mapPositions(initData(&d_mapPositions, "mapPositions", "Indices of the points on the second model"))
-        //, d_mapTexCoords(initData(&d_mapTexCoords, "mapTexCoords", "Indices of the points on the second model"))
-        //, d_radius(initData(&d_radius, (SReal)1, "radius", "Radius to search corresponding fixed point"))
-        //, d_useInterpolation(initData(&d_useInterpolation, false, "useInterpolation", "Radius to search corresponding fixed point"))    
-        //, d_drawInterpolation(initData(&d_drawInterpolation, false, "drawInterpolation", "Radius to search corresponding fixed point"))
-        //, d_outputTexCoords(initData(&d_outputTexCoords, "outputTexCoords", "Radius to search corresponding fixed point"))
     {
         f_listening.setValue(true);
         std::cout << "LOADED MeshRepulsionEngine loader-position-fix" << std::endl;

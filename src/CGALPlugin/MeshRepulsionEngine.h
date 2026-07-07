@@ -94,9 +94,6 @@ namespace cgal
 
     public:
         //  Inputs Data
-        //  Data< type::vector< Vec3 > > d_inputPositions; ///< Full mesh position
-        //  Data< type::vector< Vec3 > > d_mapPositions; ///< Surface mesh position
-        //  Data< type::vector<sofa::type::Vec2> > d_mapTexCoords; ///< Surface mesh texcoords
 
         sofa::core::objectmodel::SingleLink<MeshRepulsionEngine, sofa::core::behavior::MechanicalState<sofa::defaulttype::Vec3Types>, BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_masterState;
         sofa::core::objectmodel::SingleLink<MeshRepulsionEngine, sofa::core::topology::BaseMeshTopology, BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_masterTopology;
@@ -135,8 +132,6 @@ namespace cgal
         sofa::core::objectmodel::Data<unsigned int> d_lastSlaveCgalFaceCount;
 
     private:
-        //  std::vector<Index> m_mapPositionIds; ///< vector to store map position Id per position from full mesh. (same size as @d_inputPositions)
-        //  std::vector<sofa::type::RGBAColor> m_mapColors; ///< vector to store color to draw the mapping per position from full mesh. (same size as @d_inputPositions)  
         std::unique_ptr<CgalSurfaceMesh> m_masterCgalMesh;
         std::size_t m_stepCounter = 0;
     };
