@@ -33,6 +33,7 @@ namespace cgal
     extern void registerPoissonSurfaceReconstruction(sofa::core::ObjectFactory* factory);
     extern void registerUpsamplePointCloud(sofa::core::ObjectFactory* factory);
     extern void registerBooleanOperations(sofa::core::ObjectFactory* factory);
+    extern void registerMeshRepulsionEngine(sofa::core::ObjectFactory* factory);
 }
 
 extern void registerMeshGenerationFromPolyhedron(sofa::core::ObjectFactory* factory);
@@ -106,6 +107,8 @@ void registerObjects(sofa::core::ObjectFactory* factory)
     registerDecimateMesh( factory);
     registerTriangularConvexHull3D( factory);
     registerRefine2DMesh( factory);
+
+    cgal::registerMeshRepulsionEngine(factory);
 }
 
 } // namespace sofa::component

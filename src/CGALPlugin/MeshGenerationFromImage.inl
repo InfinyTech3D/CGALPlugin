@@ -25,6 +25,7 @@
 #include <sofa/type/Quat.h>
 
 using namespace sofa;
+using namespace CGAL;
 
 #define SQR(X)   ((X)*(X))
 
@@ -170,7 +171,7 @@ void MeshGenerationFromImage<DataTypes, _ImageTypes>::doUpdate()
                     }
                 }
             }
-            _image* vrnimage = _initImage();
+            CGAL::_image* vrnimage = CGAL::_initImage();
             vrnimage->vectMode = VM_SCALAR;
             //image dimension
             vrnimage->xdim = in->getDimensions()[0]; //columns
