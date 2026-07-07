@@ -20,39 +20,36 @@
 #pragma once
 
 #include <CGALPlugin/config.h>
+
 #include <sofa/core/DataEngine.h>
 #include <sofa/defaulttype/VecTypes.h>
 #include <sofa/core/objectmodel/Data.h>
-#include <vector>
 #include <sofa/core/topology/BaseMeshTopology.h>
 #include <sofa/core/behavior/MechanicalState.h>
 
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
 #include <CGAL/Surface_mesh.h>
+#include <CGAL/AABB_tree.h>
+#include <CGAL/AABB_traits.h>
+#include <CGAL/AABB_face_graph_triangle_primitive.h>
 
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace cgal
 {
 
     using sofa::type::Vec3;
 
-    /*
-        TODO: Attach given pair of particles, projecting the positions of the second particles to the first ones.
-    */
-
     /**
-        * @brief SOFA/CGAL bridge used to detect.
-        *
-        * reads master/slave MechanicalState and BaseMeshTopology from the scene;
-        * converts the master surface topology to a CGAL::Surface_mesh;
-        * converts the slave surface topology to a CGAL::Surface_mesh for validation/debug;
-        * counts slave vertices inside/on/outside the master using CGAL::Side_of_triangle_mesh;
-        * does not move any point yet.
-        *
-        */
+     * @brief SOFA/CGAL bridge used to detect and progressively push slave vertices out of a master mesh.
+     *
+     * PR01 validated the detection bridge only.
+     * PR02 Push slave vertices outside of the master object.
+     *
+     */
     class SOFA_CGALPLUGIN_API MeshRepulsionEngine : public sofa::core::DataEngine
     {
     public:
@@ -65,7 +62,11 @@ namespace cgal
 
         using Kernel = CGAL::Exact_predicates_inexact_constructions_kernel;
         using CgalPoint = Kernel::Point_3;
+        using CgalVector = Kernel::Vector_3;
         using CgalSurfaceMesh = CGAL::Surface_mesh<CgalPoint>;
+        using CgalAabbPrimitive = CGAL::AABB_face_graph_triangle_primitive<CgalSurfaceMesh>;
+        using CgalAabbTraits = CGAL::AABB_traits<Kernel, CgalAabbPrimitive>;
+        using CgalAabbTree = CGAL::AABB_tree<CgalAabbTraits>;
 
         MeshRepulsionEngine();
         ~MeshRepulsionEngine() override;
@@ -83,6 +84,8 @@ namespace cgal
 
     private:
         static CgalPoint toCgalPoint(const Coord& p);
+        static double squaredNorm(const CgalVector& v);
+        static double norm(const CgalVector& v);
 
         bool buildSurfaceMeshFromSofa(
             const VecCoord& positions,
@@ -90,37 +93,38 @@ namespace cgal
             CgalSurfaceMesh& outputMesh,
             std::string& errorMessage) const;
 
-        bool rebuildMasterCgalMesh(const VecCoord& masterVertices);
+        bool rebuildMasterCgalStructures(const VecCoord& masterVertices);
+        bool computeRepulsionMove(const Coord& currentPosition, Coord& movedPosition, double& appliedDisplacement) const;
 
     public:
-        //  Inputs Data
-
         sofa::core::objectmodel::SingleLink<MeshRepulsionEngine, sofa::core::behavior::MechanicalState<sofa::defaulttype::Vec3Types>, BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_masterState;
         sofa::core::objectmodel::SingleLink<MeshRepulsionEngine, sofa::core::topology::BaseMeshTopology, BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_masterTopology;
 
         sofa::core::objectmodel::SingleLink<MeshRepulsionEngine, sofa::core::behavior::MechanicalState<sofa::defaulttype::Vec3Types>, BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_slaveState;
         sofa::core::objectmodel::SingleLink<MeshRepulsionEngine, sofa::core::topology::BaseMeshTopology, BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_slaveTopology;
 
-        //  Enable/disable the CGAL detection bridge without removing the component from the scene.
+        // Detection controls.
         sofa::core::objectmodel::Data<bool> d_enableCgalDetection;
-
-        //  Rebuild the master CGAL mesh at every step. Keep false for a fixed master.
         sofa::core::objectmodel::Data<bool> d_rebuildMasterEveryStep;
-
-        //  Print one CGAL diagnostic line every N animation steps (1 means every step).
         sofa::core::objectmodel::Data<unsigned int> d_logEveryNSteps;
-
-        //  Run one detection automatically after initialization, during bwdInit().
         sofa::core::objectmodel::Data<bool> d_runDetectionAtInit;
-
-        //  Print diagnostics as warnings. Warnings are visible even when info logs are filtered.
         sofa::core::objectmodel::Data<bool> d_logAsWarning;
 
-        //  Write diagnostics to a CSV file in the current working directory.
+        // CSV diagnostics.
         sofa::core::objectmodel::Data<bool> d_writeCsv;
         sofa::core::objectmodel::Data<std::string> d_csvFilePath;
 
-        //  Last computed values. These are visible on theEngine in the SOFA GUI data panel.
+        // Local position update controls.
+        sofa::core::objectmodel::Data<bool> d_enablePositionUpdate;
+        sofa::core::objectmodel::Data<double> d_safetyDistance;
+        sofa::core::objectmodel::Data<double> d_maxStep;
+        sofa::core::objectmodel::Data<double> d_alpha;
+        sofa::core::objectmodel::Data<unsigned int> d_maxMovedVerticesPerStep;
+        sofa::core::objectmodel::Data<bool> d_updateRestPosition;
+        sofa::core::objectmodel::Data<bool> d_rejectIfInsideIncreases;
+        sofa::core::objectmodel::Data<unsigned int> d_maxCorrectionSteps;
+
+        //  Computed values visible in the SOFA's panel.
         sofa::core::objectmodel::Data<unsigned int> d_lastStep;
         sofa::core::objectmodel::Data<unsigned int> d_lastMasterVertexCount;
         sofa::core::objectmodel::Data<unsigned int> d_lastMasterTriangleCount;
@@ -131,9 +135,19 @@ namespace cgal
         sofa::core::objectmodel::Data<unsigned int> d_lastOutsideCount;
         sofa::core::objectmodel::Data<unsigned int> d_lastSlaveCgalFaceCount;
 
+        // Correction values.
+        sofa::core::objectmodel::Data<unsigned int> d_lastInsideBeforeCount;
+        sofa::core::objectmodel::Data<unsigned int> d_lastInsideAfterCount;
+        sofa::core::objectmodel::Data<unsigned int> d_lastMovedCount;
+        sofa::core::objectmodel::Data<double> d_lastMaxAppliedDisplacement;
+        sofa::core::objectmodel::Data<double> d_lastMeanAppliedDisplacement;
+
     private:
         std::unique_ptr<CgalSurfaceMesh> m_masterCgalMesh;
+        std::unique_ptr<CgalAabbTree> m_masterAabbTree;
+        CgalPoint m_masterCentroid = CgalPoint(0.0, 0.0, 0.0);
+        bool m_hasMasterCentroid = false;
         std::size_t m_stepCounter = 0;
     };
 
-} // namespace cgal
+}
