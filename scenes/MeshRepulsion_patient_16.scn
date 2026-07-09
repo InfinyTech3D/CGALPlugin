@@ -28,7 +28,7 @@
     <DefaultAnimationLoop/>
 
     <Node name="MasterLiver">
-        <MeshGmshLoader name="loader" filename="C:/Users/Fadi WAHBEH/Desktop/STL_Intersection_Objects/Patient_16/liver_coarse_patient_16.msh"/>
+        <MeshGmshLoader name="loader" filename="./STL_Intersection_Objects/Patient_16/liver_coarse_patient_16.msh"/>
         <MechanicalObject name="dofs" template="Vec3d" position="@loader.position" showObject="false"/>
         <TriangleSetTopologyContainer name="topology" src="@loader"/>
         <TriangleSetTopologyModifier name="topologyModifier"/>
@@ -44,7 +44,7 @@
         <EulerImplicitSolver name="odesolver" rayleighStiffness="0.25" rayleighMass="0.45"/>
         <CGLinearSolver name="linearsolver" iterations="60" tolerance="1.0e-6" threshold="1.0e-6"/>
 
-        <MeshGmshLoader name="volumeLoader" filename="C:/Users/Fadi WAHBEH/Desktop/STL_Intersection_Objects/Patient_16/diaphragm_patient_16.msh"/>
+        <MeshGmshLoader name="volumeLoader" filename="./STL_Intersection_Objects/Patient_16/diaphragm_patient_16.msh"/>
         <MechanicalObject name="dofs" template="Vec3d" position="@volumeLoader.position" showObject="false"/>
         <TetrahedronSetTopologyContainer name="topology" src="@volumeLoader"/>
         <TetrahedronSetTopologyModifier name="topologyModifier"/>
@@ -52,6 +52,7 @@
 
         <UniformMass totalMass="1.2"/>
         <TetrahedronFEMForceField name="tetraFEM" template="Vec3d" method="large" youngModulus="5000" poissonRatio="0.45"/>
+        <RestShapeSpringsForceField stiffness="100" angularStiffness="100" />
 
         <Node name="ContactSurface">
             <MechanicalObject name="surfaceDofs" template="Vec3d" position="@../volumeLoader.position" showObject="false"/>
@@ -59,18 +60,6 @@
             <TriangleSetTopologyModifier name="surfaceTopologyModifier"/>
             <TriangleSetGeometryAlgorithms name="surfaceGeometryAlgorithms" template="Vec3d"/>
             <BarycentricMapping name="surfaceToVolumeMapping" input="@../dofs" output="@surfaceDofs" mapForces="true" mapMasses="false"/>
-
-            <RepulsiveSpringForceField name="diaphragmRepulsiveSprings" template="Vec3d"
-                object1="@surfaceDofs"
-                object2="@../../MasterLiver/dofs"
-                stiffness="850"
-                damping="75"
-                lengths=""
-                enabled=""
-                springsIndices1=""
-                springsIndices2=""
-                drawMode="0"
-                showArrowSize="0.01"/>
 
             <MeshRepulsionEngine name="diaphragmCgalSpringPairs" template="Vec3d"
                 masterState="@../../MasterLiver/dofs"
@@ -88,7 +77,10 @@
                 maxPairs="2500"
                 maxEdgesCheckedPerUpdate="8000"
                 maxFacesCheckedPerUpdate="0"
-                logEveryNSteps="20"/>
+                logEveryNSteps="20"
+                stiffness="10000"
+                maxForce="10000"
+                />
 
             <Node name="Visual">
                 <OglModel name="visu" src="@../../volumeLoader" color="0.15 0.55 1.0 0.35"/>
