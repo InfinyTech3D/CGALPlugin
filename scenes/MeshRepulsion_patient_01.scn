@@ -104,6 +104,17 @@
                 <OglModel name="visu" src="@../../volumeLoader" color="0.15 0.55 1.0 0.35"/>
                 <IdentityMapping input="@../surfaceDofs" output="@visu"/>
             </Node>
+            
+            <Node name="CollisionMesh">
+                <MeshOBJLoader name="loader_surface" filename="./STL_Intersection_Objects/Patient_01/diaphragm_patient_01.obj"/>
+                <MechanicalObject name="collisionDofs" template="Vec3d" position="@loader_surface.position"/>
+                <TriangleSetTopologyContainer name="collisionTopology" src="@loader_surface"/>
+                <TriangleSetTopologyModifier name="collisionTopologyModifier"/>
+                <TriangleSetGeometryAlgorithms name="collisionGeometryAlgorithms" template="Vec3d" drawEdges="1"/>
+                <BarycentricMapping input="@../surfaceDofs" output="@collisionDofs"/>
+                <MeshExporter triangles="@collisionTopology.triangles" edges="@collisionTopology.edges" position="@collisionDofs.position" exportAtEnd="1" filename="toto.obj"/>
+            </Node>
+
         </Node>
     </Node>
 </Node>
