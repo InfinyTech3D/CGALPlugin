@@ -1,4 +1,4 @@
-/*****************************************************************************
+/*******************************************************************************
 *                - Copyright (C) 2020-Present InfinyTech3D -                *
 *                                                                           *
 * This file is part of the InfinyToolkit plugin for the SOFA framework.     *
@@ -16,73 +16,122 @@
 *                                                                           *
 * Contact: contact@infinytech3d.com                                         *
 * Further information: https://infinytech3d.com                             *
-****************************************************************************/
+******************************************************************************/
 #pragma once
 
 #include <CGALPlugin/config.h>
-#include <sofa/core/DataEngine.h>
-#include <sofa/defaulttype/VecTypes.h>
-#include <sofa/core/objectmodel/Data.h>
-#include <vector>
-#include <sofa/core/topology/BaseMeshTopology.h>
-#include <sofa/core/behavior/MechanicalState.h>
 
+#include <sofa/core/behavior/ForceField.h>
+#include <sofa/core/behavior/MechanicalState.h>
+#include <sofa/core/objectmodel/Data.h>
+#include <sofa/core/topology/BaseMeshTopology.h>
+#include <sofa/defaulttype/VecTypes.h>
+#include <sofa/linearalgebra/BaseMatrix.h>
+
+#include <CGAL/AABB_face_graph_triangle_primitive.h>
+#include <CGAL/AABB_traits.h>
+#include <CGAL/AABB_tree.h>
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
+#include <CGAL/Side_of_triangle_mesh.h>
 #include <CGAL/Surface_mesh.h>
 
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace cgal
 {
 
-    using sofa::type::Vec3;
-
-    /*
-        TODO: Attach given pair of particles, projecting the positions of the second particles to the first ones.
-    */
-
     /**
-        * @brief SOFA/CGAL bridge used to detect.
-        *
-        * reads master/slave MechanicalState and BaseMeshTopology from the scene;
-        * converts the master surface topology to a CGAL::Surface_mesh;
-        * converts the slave surface topology to a CGAL::Surface_mesh for validation/debug;
-        * counts slave vertices inside/on/outside the master using CGAL::Side_of_triangle_mesh;
-        * does not move any point yet.
-        *
-        */
-    class SOFA_CGALPLUGIN_API MeshRepulsionEngine : public sofa::core::DataEngine
+     * @brief CGAL/SOFA repulsion ForceField for pushing a slave mesh outside a master mesh.
+     *
+     * This version keeps the ForceField approach:
+     *  - edge/face crossing contacts now generate a real force even when their vertices
+     *    are outside the safety band;
+     *  - contact forces can be propagated to a local topological neighborhood to better
+     *    preserve the initial shape of the slave surface.
+     *
+     * CGAL is used only for geometric detection and contact direction. SOFA is in
+     * charge of integrating the motion through mass, FEM, springs and damping.
+     */
+    template<class DataTypes>
+    class SOFA_CGALPLUGIN_API MeshRepulsionEngine : public sofa::core::behavior::ForceField<DataTypes>
     {
     public:
-        SOFA_CLASS(MeshRepulsionEngine, sofa::core::DataEngine);
+        SOFA_CLASS(SOFA_TEMPLATE(MeshRepulsionEngine, DataTypes),
+            SOFA_TEMPLATE(sofa::core::behavior::ForceField, DataTypes));
 
-        using DataTypes = sofa::defaulttype::Vec3Types;
-        using Coord = DataTypes::Coord;
-        using VecCoord = DataTypes::VecCoord;
+        using Inherit = sofa::core::behavior::ForceField<DataTypes>;
+        using Real = typename DataTypes::Real;
+        using Coord = typename DataTypes::Coord;
+        using Deriv = typename DataTypes::Deriv;
+        using VecCoord = typename DataTypes::VecCoord;
+        using VecDeriv = typename DataTypes::VecDeriv;
+        using DataVecCoord = sofa::core::objectmodel::Data<VecCoord>;
+        using DataVecDeriv = sofa::core::objectmodel::Data<VecDeriv>;
         using BaseLink = sofa::core::objectmodel::BaseLink;
 
         using Kernel = CGAL::Exact_predicates_inexact_constructions_kernel;
         using CgalPoint = Kernel::Point_3;
+        using CgalVector = Kernel::Vector_3;
         using CgalSurfaceMesh = CGAL::Surface_mesh<CgalPoint>;
+        using CgalAabbPrimitive = CGAL::AABB_face_graph_triangle_primitive<CgalSurfaceMesh>;
+        using CgalAabbTraits = CGAL::AABB_traits<Kernel, CgalAabbPrimitive>;
+        using CgalAabbTree = CGAL::AABB_tree<CgalAabbTraits>;
+        using CgalInsideTester = CGAL::Side_of_triangle_mesh<CgalSurfaceMesh, Kernel>;
 
+    protected:
         MeshRepulsionEngine();
         ~MeshRepulsionEngine() override;
 
+    public:
         void init() override;
         void bwdInit() override;
-        void doUpdate() override;
 
-        void handleEvent(sofa::core::objectmodel::Event* event) override;
+        void addForce(const sofa::core::MechanicalParams* mparams,
+            DataVecDeriv& f,
+            const DataVecCoord& x,
+            const DataVecDeriv& v) override;
 
-        void draw(const sofa::core::visual::VisualParams* vparams) override;
+        void addDForce(const sofa::core::MechanicalParams* mparams,
+            DataVecDeriv& df,
+            const DataVecDeriv& dx) override;
+
+        SReal getPotentialEnergy(const sofa::core::MechanicalParams* mparams,
+            const DataVecCoord& x) const override;
+
+        void addKToMatrix(sofa::linearalgebra::BaseMatrix* matrix,
+            SReal kFact,
+            unsigned int& offset) override;
 
     protected:
-        void updateIntersectedPositions();
+        enum class ContactKind
+        {
+            Inside,
+            EdgeCrossing,
+            FaceCrossing,
+            Proximity
+        };
+
+        struct Contact
+        {
+            std::size_t vertexId = 0;
+            Deriv normal;
+            Real stiffnessAlongN = 0;
+            Real depth = 0;
+            ContactKind kind = ContactKind::Inside;
+        };
 
     private:
         static CgalPoint toCgalPoint(const Coord& p);
+        static double norm(const CgalVector& v);
+        static Deriv makeDeriv(Real x, Real y, Real z);
+        static Real derivNorm(const Deriv& v);
+        static Real derivDot(const Deriv& a, const Deriv& b);
+        static Deriv derivScale(const Deriv& v, Real s);
+        static Deriv derivAdd(const Deriv& a, const Deriv& b);
+        static Deriv normalizeDeriv(const Deriv& v);
 
         bool buildSurfaceMeshFromSofa(
             const VecCoord& positions,
@@ -90,50 +139,97 @@ namespace cgal
             CgalSurfaceMesh& outputMesh,
             std::string& errorMessage) const;
 
-        bool rebuildMasterCgalMesh(const VecCoord& masterVertices);
+        bool rebuildMasterCgalStructures(const VecCoord& masterVertices);
+        void rebuildSlaveNeighborhood(std::size_t vertexCount);
+
+        Deriv orientedNormalFromClosestFace(
+            const CgalPoint& queryPoint,
+            const CgalPoint& closestPoint,
+            typename boost::graph_traits<CgalSurfaceMesh>::face_descriptor faceDescriptor) const;
+
+        void detectContacts(const VecCoord& slaveX);
+
+        void mergeContact(std::vector<Contact>& perVertexContacts,
+            std::vector<unsigned char>& hasContact,
+            std::size_t vertexId,
+            const Deriv& normal,
+            Real depth,
+            Real stiffness,
+            ContactKind kind) const;
+
+        void applyDistributedForce(DataVecDeriv& f,
+            const VecCoord& x,
+            const VecDeriv& v,
+            const Contact& contact,
+            Real magnitude,
+            Real& maxF,
+            Real& sumF,
+            std::size_t& applied) const;
 
     public:
-        //  Inputs Data
+        sofa::core::objectmodel::SingleLink<
+            MeshRepulsionEngine<DataTypes>,
+            sofa::core::behavior::MechanicalState<DataTypes>,
+            BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_masterState;
 
-        sofa::core::objectmodel::SingleLink<MeshRepulsionEngine, sofa::core::behavior::MechanicalState<sofa::defaulttype::Vec3Types>, BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_masterState;
-        sofa::core::objectmodel::SingleLink<MeshRepulsionEngine, sofa::core::topology::BaseMeshTopology, BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_masterTopology;
+        sofa::core::objectmodel::SingleLink<
+            MeshRepulsionEngine<DataTypes>,
+            sofa::core::topology::BaseMeshTopology,
+            BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_masterTopology;
 
-        sofa::core::objectmodel::SingleLink<MeshRepulsionEngine, sofa::core::behavior::MechanicalState<sofa::defaulttype::Vec3Types>, BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_slaveState;
-        sofa::core::objectmodel::SingleLink<MeshRepulsionEngine, sofa::core::topology::BaseMeshTopology, BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_slaveTopology;
+        sofa::core::objectmodel::SingleLink<
+            MeshRepulsionEngine<DataTypes>,
+            sofa::core::topology::BaseMeshTopology,
+            BaseLink::FLAG_STOREPATH | BaseLink::FLAG_STRONGLINK> l_slaveTopology;
 
-        //  Enable/disable the CGAL detection bridge without removing the component from the scene.
-        sofa::core::objectmodel::Data<bool> d_enableCgalDetection;
+        // Repulsion controls.
+        sofa::core::objectmodel::Data<Real> d_stiffness;
+        sofa::core::objectmodel::Data<Real> d_safetyDistance;
+        sofa::core::objectmodel::Data<Real> d_crossingDepth;
+        sofa::core::objectmodel::Data<Real> d_maxForce;
+        sofa::core::objectmodel::Data<Real> d_contactDamping;
 
-        //  Rebuild the master CGAL mesh at every step. Keep false for a fixed master.
+        // Shape-preservation controls.
+        sofa::core::objectmodel::Data<unsigned int> d_neighborhoodRings;
+        sofa::core::objectmodel::Data<Real> d_neighborWeight;
+
+        // Detection switches.
+        sofa::core::objectmodel::Data<bool> d_pushInsideVertices;
+        sofa::core::objectmodel::Data<bool> d_pushEdgeCrossings;
+        sofa::core::objectmodel::Data<bool> d_pushFaceCrossings;
+        sofa::core::objectmodel::Data<bool> d_pushProximityVertices;
         sofa::core::objectmodel::Data<bool> d_rebuildMasterEveryStep;
 
-        //  Print one CGAL diagnostic line every N animation steps (1 means every step).
+        // Diagnostics.
         sofa::core::objectmodel::Data<unsigned int> d_logEveryNSteps;
-
-        //  Run one detection automatically after initialization, during bwdInit().
-        sofa::core::objectmodel::Data<bool> d_runDetectionAtInit;
-
-        //  Print diagnostics as warnings. Warnings are visible even when info logs are filtered.
-        sofa::core::objectmodel::Data<bool> d_logAsWarning;
-
-        //  Write diagnostics to a CSV file in the current working directory.
         sofa::core::objectmodel::Data<bool> d_writeCsv;
         sofa::core::objectmodel::Data<std::string> d_csvFilePath;
 
-        //  Last computed values. These are visible on theEngine in the SOFA GUI data panel.
         sofa::core::objectmodel::Data<unsigned int> d_lastStep;
-        sofa::core::objectmodel::Data<unsigned int> d_lastMasterVertexCount;
-        sofa::core::objectmodel::Data<unsigned int> d_lastMasterTriangleCount;
-        sofa::core::objectmodel::Data<unsigned int> d_lastSlaveVertexCount;
-        sofa::core::objectmodel::Data<unsigned int> d_lastSlaveTriangleCount;
-        sofa::core::objectmodel::Data<unsigned int> d_lastInsideCount;
-        sofa::core::objectmodel::Data<unsigned int> d_lastBoundaryCount;
-        sofa::core::objectmodel::Data<unsigned int> d_lastOutsideCount;
-        sofa::core::objectmodel::Data<unsigned int> d_lastSlaveCgalFaceCount;
+        sofa::core::objectmodel::Data<unsigned int> d_lastInsideContacts;
+        sofa::core::objectmodel::Data<unsigned int> d_lastEdgeContacts;
+        sofa::core::objectmodel::Data<unsigned int> d_lastFaceContacts;
+        sofa::core::objectmodel::Data<unsigned int> d_lastProximityContacts;
+        sofa::core::objectmodel::Data<Real> d_lastMaxForce;
+        sofa::core::objectmodel::Data<Real> d_lastMeanForce;
 
     private:
         std::unique_ptr<CgalSurfaceMesh> m_masterCgalMesh;
+        std::unique_ptr<CgalAabbTree> m_masterAabbTree;
+        std::unique_ptr<CgalInsideTester> m_insideTester;
+        CgalPoint m_masterCentroid = CgalPoint(0.0, 0.0, 0.0);
+        bool m_hasMasterCentroid = false;
+
+        std::vector<std::vector<std::size_t>> m_vertexNeighbors;
+        std::size_t m_neighborhoodVertexCount = 0;
+        std::vector<char> m_isSurfaceVertex;
+
+        std::vector<Contact> m_contacts;
         std::size_t m_stepCounter = 0;
     };
+
+#if !defined(CGALPLUGIN_MESHREPULSIONENGINE_CPP)
+    extern template class SOFA_CGALPLUGIN_API MeshRepulsionEngine<sofa::defaulttype::Vec3Types>;
+#endif
 
 } // namespace cgal
